@@ -1,0 +1,42 @@
+name: Orbit APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      AGENT_API_URL: https://agent.mywallet.io/api
+      MOBILE_SDK_SKIP_IOS_LOCALIZATIONS: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: unzip -q orbit.zip -d project
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.3.13750724' 'cmake;3.22.1'
+      - name: Wallet SDK
+        working-directory: project
+        run: |
+          npm ci
+          npm run mobile:build:production
+      - name: Android APK
+        working-directory: project/mobile/android
+        run: |
+          bash gradlew :app:assembleMytonwalletProdDebug --no-daemon --no-parallel --max-workers=2 --no-configuration-cache -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Orbit-Wallet-debug
+          path: project/mobile/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 7
