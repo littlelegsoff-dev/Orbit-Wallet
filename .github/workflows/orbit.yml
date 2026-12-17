@@ -11,10 +11,13 @@ jobs:
       MOBILE_SDK_SKIP_IOS_LOCALIZATIONS: '1'
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: unzip -q orbit.zip -d project
+      - name: Download orbit.zip from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/${GITHUB_REPOSITORY}/contents/orbit.zip?ref=main" > orbit.zip
+          unzip -tq orbit.zip
+          unzip -q orbit.zip -d project
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -31,12 +34,4 @@ jobs:
           npm ci
           npm run mobile:build:production
       - name: Android APK
-        working-directory: project/mobile/android
-        run: |
-          bash gradlew :app:assembleMytonwalletProdDebug --no-daemon --no-parallel --max-workers=2 --no-configuration-cache -Pkotlin.compiler.execution.strategy=in-process --stacktrace
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Orbit-Wallet-debug
-          path: project/mobile/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
-          retention-days: 7
+      
