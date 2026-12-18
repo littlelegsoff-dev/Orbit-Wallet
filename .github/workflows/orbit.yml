@@ -1,56 +1,36 @@
-name: Orbit Wallet APK
-
-on:
-  push:
-  workflow_dispatch:
-
+name: Orbit APK
+on: [push, workflow_dispatch]
 permissions:
   contents: read
-
 jobs:
-  build:
+  android:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-
     env:
       AGENT_API_URL: https://agent.mywallet.io/api
-      MOBILE_SDK_SKIP_IOS_LOCALIZATIONS: "1"
+      MOBILE_SDK_SKIP_IOS_LOCALIZATIONS: '1'
       NODE_OPTIONS: --max-old-space-size=4096
-
     steps:
-      - name: Download source
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Download orbit.zip from main
         run: |
-          gh api -H 'Accept: application/vnd.github.raw+json' "repos/${GITHUB_REPOSITORY}/contents/orbit.zip?ref=main" > orbit.zip
+          curl -fLsS --retry 3 https://raw.githubusercontent.com/littlelegsoff-dev/Orbit-Wallet/main/orbit.zip -o orbit.zip
+          echo "c9be8ef9d72d60f59b2c1d6b30d099f39f7c7df763ca3136f3835b472a1bc65d  orbit.zip" | sha256sum -c -
+          unzip -tq orbit.zip
           unzip -q orbit.zip -d project
-
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
-
+          node-version: '22'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
-
+          java-version: '21'
       - uses: android-actions/setup-android@v3
-
-      - name: Install SDK
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.3.13750724' 'cmake;3.22.1'
+      - name: Wallet SDK
+        working-directory: project
         run: |
-          sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;27.3.13750724" "cmake;3.22.1"
-
-      - name: Build Orbit Wallet
-        run: |
-          cd project
           npm ci
           npm run mobile:build:production
-          cd mobile/android
-          chmod +x gradlew
-          ./gradlew :app:assembleMytonwalletProdDebug --no-daemon --max-workers=2 --no-configuration-cache --stacktrace
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Orbit-Wallet
-          path: project/mobile/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
+      - name: Android APK
+        working-directory: project/mobile/android
