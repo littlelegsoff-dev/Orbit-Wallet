@@ -34,3 +34,12 @@ jobs:
           npm run mobile:build:production
       - name: Android APK
         working-directory: project/mobile/android
+                run: |
+          bash gradlew :app:assembleMytonwalletProdDebug --no-daemon --no-parallel --max-workers=2 --no-configuration-cache -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Orbit-Wallet-debug
+          path: project/mobile/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 7
